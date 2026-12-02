@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minijuego Ivone Canelon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1f1410;
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 12px rgba(255, 30, 138, 0.9), 0 0 24px rgba(255, 92, 184, 0.6);
+        }
+        .neon-text-gold {
+            text-shadow: 0 0 12px rgba(255, 215, 0, 0.85), 0 0 24px rgba(255, 165, 0, 0.5);
+        }
+        .neon-card {
+            background: rgba(31, 20, 16, 0.96);
+            border: 2px solid #ff5cb8;
+            box-shadow: 0 0 35px rgba(255, 30, 138, 0.35), inset 0 0 20px rgba(255, 92, 184, 0.12);
+        }
+        .btn-neon {
+            background: linear-gradient(135deg, #ff1e8a 0%, #ff5cb8 100%);
+            box-shadow: 0 0 22px rgba(255, 30, 138, 0.65);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .btn-neon:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 0 32px rgba(255, 92, 184, 0.95);
+        }
+        .btn-neon:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #2d1d17 0%, #160e0b 100%);
+        }
+        canvas {
+            display: block;
+            border-radius: 16px;
+            border: 3px solid #ff5cb8;
+            box-shadow: 0 0 40px rgba(255, 30, 138, 0.28), 0 10px 30px rgba(0, 0, 0, 0.85);
+            background-color: #1f1410;
+        }
+        .wordle-tile {
+            background-color: #d7c2ad;
+            border: 2px solid #bfa48b;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+        }
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-5px, 3px); }
+            50% { transform: translate(5px, -3px); }
+            75% { transform: translate(-3px, -2px); }
+        }
+        .shake-active {
+            animation: shake 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- HUD Superior Discreto -->
+    <div id="hud" class="hidden w-full max-w-6xl px-4 py-2 flex justify-between items-center z-10">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+            <div class="bg-[#2c1c16]/95 border border-[#ff5cb8]/70 px-3.5 py-1.5 rounded-xl flex items-center gap-2 shadow-md">
+                <span id="phase-display" class="font-orbitron text-sm sm:text-base font-extrabold text-amber-300 tracking-wider">FASE 1 / 2</span>
+            </div>
+            <div class="bg-[#2c1c16]/95 border border-[#ff1e8a]/60 px-3.5 py-1.5 rounded-xl flex items-center gap-2 shadow-md">
+                <span class="text-pink-300 text-xs sm:text-sm font-bold uppercase tracking-wider">MUERTES:</span>
+                <span id="death-count" class="font-orbitron text-sm sm:text-base font-bold text-[#ff5cb8] neon-text-pink">0</span>
+            </div>
+            <div class="bg-[#2c1c16]/95 border border-fuchsia-400/50 px-3.5 py-1.5 rounded-xl flex items-center gap-2 shadow-md">
+                <span class="text-pink-300 text-xs sm:text-sm font-bold uppercase tracking-wider">TIEMPO:</span>
+                <span id="timer-display" class="font-orbitron text-sm sm:text-base font-bold text-pink-100">0.0s</span>
+            </div>
+        </div>
+
+        <button id="btn-menu" class="bg-[#2c1c16] hover:bg-[#3c261e] text-pink-200 border border-[#ff5cb8]/60 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition cursor-pointer">
+            Menú
+        </button>
+    </div>
+
+    <!-- Contenedor del Canvas -->
+    <div id="canvas-wrapper" class="relative flex items-center justify-center w-full flex-1 p-2 sm:p-4">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- Pantalla de Inicio (Overlay) -->
+    <div id="start-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="neon-card rounded-2xl max-w-lg w-full p-6 sm:p-8 text-center">
+            <div class="inline-block bg-[#2f1e18] border border-[#ff5cb8]/60 text-[#ff85c8] text-xs font-orbitron font-bold tracking-widest uppercase px-3.5 py-1 rounded-full mb-4">
+                HECHO POR ARNAU RAMÍREZ
+            </div>
+
+            <h1 class="font-orbitron text-3xl sm:text-4xl font-black text-white neon-text-pink mb-4 leading-tight">
+                Minijuego Ivone Canelon
+            </h1>
+
+            <p class="text-pink-100 text-base sm:text-lg mb-5 leading-relaxed font-medium">
+                Llega a la meta para poder conseguir el reto de hoy y desbloquear el siguiente número.
+            </p>
+
+            <div class="bg-[#2a1b15] border border-[#ff5cb8]/40 rounded-xl p-3.5 mb-6 text-pink-200 text-sm sm:text-base">
+                Usa Flechas o WASD (o arrastra en pantalla táctil) para moverte.
+            </div>
+
+            <button id="btn-start" class="btn-neon w-full py-4 rounded-xl font-orbitron font-black text-white text-lg sm:text-xl tracking-widest uppercase cursor-pointer">
+                JUGAR
+            </button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Victoria -->
+    <div id="victory-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-40">
+        <div class="neon-card rounded-2xl max-w-md w-full p-6 sm:p-8 text-center">
+            <h2 class="font-orbitron text-2xl sm:text-3xl font-black text-amber-300 neon-text-gold uppercase tracking-wider mb-6">
+                ¡RETO COMPLETADO!
+            </h2>
+
+            <!-- Ficha cuadrada estilo Wordle -->
+            <div class="flex justify-center mb-6">
+                <div class="wordle-tile w-32 h-32 sm:w-36 sm:h-36 flex flex-col items-center justify-center">
+                    <span class="text-sm sm:text-base font-bold lowercase tracking-wider text-[#5c4033] mb-1">
+                        número
+                    </span>
+                    <span class="font-orbitron text-6xl sm:text-7xl font-black text-[#2b1b14] leading-none">
+                        6
+                    </span>
+                </div>
+            </div>
+
+            <!-- Estadísticas -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-[#2b1b15] border border-[#ff5cb8]/40 rounded-xl p-3">
+                    <div class="text-xs text-pink-300 uppercase font-bold tracking-wider">Tiempo Total</div>
+                    <div id="final-time" class="font-orbitron text-xl sm:text-2xl font-black text-white mt-1">0.0s</div>
+                </div>
+                <div class="bg-[#2b1b15] border border-[#ff5cb8]/40 rounded-xl p-3">
+                    <div class="text-xs text-pink-300 uppercase font-bold tracking-wider">Muertes Totales</div>
+                    <div id="final-deaths" class="font-orbitron text-xl sm:text-2xl font-black text-[#ff5cb8] mt-1">0</div>
+                </div>
+            </div>
+
+            <button id="btn-restart" class="btn-neon w-full py-3.5 rounded-xl font-orbitron font-extrabold text-white text-base sm:text-lg tracking-wider uppercase cursor-pointer">
+                VOLVER A JUGAR
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container');
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+
+    // Referencias HUD y Modales
+    const hud = document.getElementById('hud');
+    const startModal = document.getElementById('start-modal');
+    const victoryModal = document.getElementById('victory-modal');
+    const phaseDisplayEl = document.getElementById('phase-display');
+    const deathCountEl = document.getElementById('death-count');
+    const timerDisplayEl = document.getElementById('timer-display');
+    const finalDeathsEl = document.getElementById('final-deaths');
+    const finalTimeEl = document.getElementById('final-time');
+
+    // Dimensiones lógicas del mundo
+    const LOGICAL_W = 1200;
+    const LOGICAL_H = 560;
+    let scale = 1;
+
+    // Estado general
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'VICTORY'
+    let currentPhase = 1;
+    let phaseBannerTimer = 0;
+    let deaths = 0;
+    let startTime = 0;
+    let elapsedTime = 0;
+    let lastTimestamp = 0;
+    let globalTime = 0;
+
+    // Sintetizador de efectos de sonido (Web Audio API)
+    let audioCtx = null;
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) audioCtx = new AudioCtx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        try {
+            const now = audioCtx.currentTime;
+            if (type === 'death') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.16);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.17);
+            } else if (type === 'phase') {
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.28);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.29);
+                });
+            } else if (type === 'win') {
+                [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.18, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.45);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.46);
+                });
+            }
+        } catch (e) {}
+    }
+
+    // Jugador
+    const START_POS = { x: 85, y: 280 };
+    const player = {
+        x: START_POS.x,
+        y: START_POS.y,
+        radius: 9,
+        speed: 265,
+        trail: []
+    };
+
+    // Meta (x: 1125, y: 280 en ambas fases)
+    const goal = {
+        x: 1125,
+        y: 280,
+        radius: 24
+    };
+
+    // Escudo circular intermitente de Fase 1 (radio 58px)
+    const phase1Shield = {
+        cx: 1125,
+        cy: 280,
+        radius: 58,
+        thickness: 6,
+        activeDuration: 2.5,
+        offDuration: 1.0,
+        timer: 0,
+        isActive: true
+    };
+
+    // Escudo semicircular giratorio de Fase 2
+    const phase2Shield = {
+        cx: 1125,
+        cy: 280,
+        radius: 56,
+        thickness: 7,
+        angle: 0,
+        speed: 1.45,
+        arcLength: Math.PI * 1.15 // Semicírculo amplio que deja abertura para colarse
+    };
+
+    // Patrón de manchas de leopardo en el fondo
+    const leopardSpots = [];
+    for (let x = 60; x < LOGICAL_W - 40; x += 110) {
+        for (let y = 55; y < LOGICAL_H - 40; y += 105) {
+            const offsetX = Math.sin(x * 0.05 + y) * 28;
+            const offsetY = Math.cos(y * 0.05 + x) * 24;
+            leopardSpots.push({
+                x: x + offsetX,
+                y: y + offsetY,
+                rx: 13 + ((x + y) % 9),
+                ry: 9 + ((x * 2 + y) % 7),
+                rot: ((x + y) % 10) * 0.32,
+                isPinkish: ((x + y) % 220 === 0)
+            });
+        }
+    }
+
+    // --- DATOS FASE 1 ---
+    const wallsP1 = [
+        { x: 0, y: 0, w: 1200, h: 16 },
+        { x: 0, y: 544, w: 1200, h: 16 },
+        { x: 0, y: 0, w: 16, h: 560 },
+        { x: 1184, y: 0, w: 16, h: 560 },
+
+        // Pasillos verticales estrechos
+        { x: 165, y: 16, w: 20, h: 190 },
+        { x: 165, y: 350, w: 20, h: 194 },
+
+        { x: 275, y: 70, w: 20, h: 420 },
+        { x: 385, y: 50, w: 20, h: 440 },
+
+        { x: 500, y: 16, w: 20, h: 160 },
+        { x: 500, y: 380, w: 20, h: 164 },
+
+        { x: 615, y: 110, w: 20, h: 340 },
+        { x: 725, y: 60, w: 20, h: 440 },
+
+        // Cámara previa a la meta
+        { x: 835, y: 110, w: 140, h: 20 },
+        { x: 835, y: 430, w: 140, h: 20 },
+        { x: 900, y: 195, w: 20, h: 170 }
+    ];
+
+    const moversP1 = [
+        { x: 220, y: 50, r: 9, vx: 0, vy: 280, minY: 36, maxY: 524 },
+        { x: 245, y: 510, r: 9, vx: 0, vy: -280, minY: 36, maxY: 524 },
+        { x: 330, y: 100, r: 8.5, vx: 0, vy: 310, minY: 36, maxY: 524 },
+        { x: 560, y: 70, r: 9, vx: 0, vy: -290, minY: 36, maxY: 524 },
+        { x: 670, y: 480, r: 9, vx: 225, vy: 0, minX: 645, maxX: 875 },
+        { x: 780, y: 65, r: 9, vx: 225, vy: 0, minX: 755, maxX: 1000 },
+        { x: 940, y: 495, r: 9, vx: -225, vy: 0, minX: 780, maxX: 1025 },
+        { x: 1020, y: 85, r: 8.5, vx: 0, vy: 285, minY: 40, maxY: 520 }
+    ];
+
+    const lasersP1 = [
+        // Láser central giratorio
+        { cx: 560, cy: 280, length: 56, angle: 0, speed: 2.75, double: true },
+        // Láser vertical intermitente
+        { x1: 756, y1: 185, x2: 756, y2: 375, period: 2.0, activeRatio: 0.42, phase: 0 }
+    ];
+
+    const turretsP1 = [
+        { x: 500, y: 280, cooldown: 0.1, interval: 1.15, angleBase: Math.PI },
+        { x: 835, y: 280, cooldown: 0.55, interval: 1.05, angleBase: 0 }
+    ];
+
+    // --- DATOS FASE 2 ---
+    const wallsP2 = [
+        { x: 0, y: 0, w: 1200, h: 16 },
+        { x: 0, y: 544, w: 1200, h: 16 },
+        { x: 0, y: 0, w: 16, h: 560 },
+        { x: 1184, y: 0, w: 16, h: 560 },
+
+        // Pasillos en zigzag horizontales y verticales
+        { x: 16, y: 175, w: 250, h: 20 },
+        { x: 140, y: 365, w: 250, h: 20 },
+        { x: 370, y: 115, w: 20, h: 250 },
+
+        // Cámara central de láseres sincronizados
+        { x: 490, y: 16, w: 20, h: 165 },
+        { x: 490, y: 379, w: 20, h: 165 },
+
+        // Corredor de láseres intermitentes alternos
+        { x: 755, y: 145, w: 245, h: 20 },
+        { x: 755, y: 395, w: 245, h: 20 }
+    ];
+
+    const moversP2 = [
+        // Orbes patrullando en horizontal y diagonal a buena velocidad
+        { x: 200, y: 95, r: 9, vx: 300, vy: 0, minX: 40, maxX: 345 },
+        { x: 220, y: 270, r: 9, vx: 260, vy: 150, minX: 40, maxX: 345, minY: 210, maxY: 340 },
+        { x: 240, y: 465, r: 9, vx: -310, vy: 0, minX: 40, maxX: 465 },
+        { x: 430, y: 140, r: 9, vx: 0, vy: 330, minY: 40, maxY: 520 },
+        // Cámara final
+        { x: 1030, y: 90, r: 9, vx: 0, vy: 320, minY: 40, maxY: 520 },
+        { x: 1065, y: 470, r: 9, vx: 180, vy: -240, minX: 1020, maxX: 1160, minY: 40, maxY: 520 }
+    ];
+
+    const lasersP2 = [
+        // Dos láseres giratorios sincronizados
+        { cx: 585, cy: 195, length: 64, angle: 0, speed: 2.9, double: true },
+        { cx: 585, cy: 365, length: 64, angle: Math.PI / 2, speed: -2.9, double: true },
+        // Corredor con láseres intermitentes alternos
+        { x1: 810, y1: 165, x2: 810, y2: 395, period: 1.6, activeRatio: 0.45, phase: 0.0 },
+        { x1: 880, y1: 165, x2: 880, y2: 395, period: 1.6, activeRatio: 0.45, phase: 0.8 },
+        { x1: 950, y1: 165, x2: 950, y2: 395, period: 1.6, activeRatio: 0.45, phase: 0.0 }
+    ];
+
+    const turretsP2 = [
+        // Dos torretas rápidas antes de la zona final
+        { x: 755, y: 215, cooldown: 0.1, interval: 0.85, angleBase: Math.PI },
+        { x: 755, y: 345, cooldown: 0.45, interval: 0.85, angleBase: Math.PI }
+    ];
+
+    // Nivel activo
+    let walls = wallsP1;
+    let movers = moversP1;
+    let lasers = lasersP1;
+    let turrets = turretsP1;
+    let bullets = [];
+    let particles = [];
+    let confetti = [];
+
+    // Controles
+    const keys = {};
+    let pointerActive = false;
+    let lastPointerPos = { x: 0, y: 0 };
+
+    function loadPhase(phaseNum) {
+        currentPhase = phaseNum;
+        phaseDisplayEl.textContent = `FASE ${phaseNum} / 2`;
+        bullets = [];
+        player.trail = [];
+        pointerActive = false;
+        player.x = START_POS.x;
+        player.y = START_POS.y;
+
+        if (phaseNum === 1) {
+            walls = wallsP1;
+            movers = moversP1;
+            lasers = lasersP1;
+            turrets = turretsP1;
+            phase1Shield.timer = 0;
+            phase1Shield.isActive = true;
+            phaseBannerTimer = 0;
+        } else {
+            walls = wallsP2;
+            movers = moversP2;
+            lasers = lasersP2;
+            turrets = turretsP2;
+            phase2Shield.angle = 0;
+            phaseBannerTimer = 2.0;
+        }
+    }
+
+    // Escalado responsivo del Canvas
+    function resizeCanvas() {
+        const rect = canvasWrapper.getBoundingClientRect();
+        const availW = Math.max(280, rect.width - 16);
+        const availH = Math.max(160, rect.height - 16);
+        const ratio = LOGICAL_W / LOGICAL_H;
+
+        let renderW = availW;
+        let renderH = availW / ratio;
+
+        if (renderH > availH) {
+            renderH = availH;
+            renderW = availH * ratio;
+        }
+
+        canvas.style.width = `${Math.floor(renderW)}px`;
+        canvas.style.height = `${Math.floor(renderH)}px`;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(renderW * dpr);
+        canvas.height = Math.floor(renderH * dpr);
+        scale = (renderW / LOGICAL_W) * dpr;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Eventos de teclado
+    window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && gameState === 'PLAYING') {
+            e.preventDefault();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+    });
+
+    // Eventos táctiles y de ratón (arrastre relativo fluido)
+    function getLogicalCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+            y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+        };
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        pointerActive = true;
+        lastPointerPos = getLogicalCoords(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!pointerActive || gameState !== 'PLAYING') return;
+        const pos = getLogicalCoords(e.clientX, e.clientY);
+        player.x += (pos.x - lastPointerPos.x);
+        player.y += (pos.y - lastPointerPos.y);
+        lastPointerPos = pos;
+    });
+
+    window.addEventListener('mouseup', () => {
+        pointerActive = false;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        if (gameState !== 'PLAYING') return;
+        e.preventDefault();
+        pointerActive = true;
+        const t = e.touches[0];
+        lastPointerPos = getLogicalCoords(t.clientX, t.clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        if (!pointerActive || gameState !== 'PLAYING') return;
+        e.preventDefault();
+        const t = e.touches[0];
+        const pos = getLogicalCoords(t.clientX, t.clientY);
+        player.x += (pos.x - lastPointerPos.x) * 1.15;
+        player.y += (pos.y - lastPointerPos.y) * 1.15;
+        lastPointerPos = pos;
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+        pointerActive = false;
+    });
+
+    // Partículas y efectos
+    function spawnExplosion(x, y, color, count = 25) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 50 + Math.random() * 230;
+            particles.push({
+                x: x,
+                y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1.0,
+                decay: 1.7 + Math.random() * 1.4,
+                size: 2.5 + Math.random() * 4.5,
+                color: color
+            });
+        }
+    }
+
+    function triggerDeath() {
+        deaths++;
+        deathCountEl.textContent = deaths;
+        playSound('death');
+
+        spawnExplosion(player.x, player.y, '#ff1e8a', 28);
+        spawnExplosion(START_POS.x, START_POS.y, '#ff5cb8', 12);
+
+        container.classList.remove('shake-active');
+        void container.offsetWidth;
+        container.classList.add('shake-active');
+
+        player.x = START_POS.x;
+        player.y = START_POS.y;
+        player.trail = [];
+        pointerActive = false;
+    }
+
+    function advanceToPhase2() {
+        playSound('phase');
+        spawnExplosion(goal.x, goal.y, '#00ff88', 36);
+        loadPhase(2);
+        spawnExplosion(START_POS.x, START_POS.y, '#00ff88', 22);
+    }
+
+    function triggerVictory() {
+        gameState = 'VICTORY';
+        playSound('win');
+        finalTimeEl.textContent = `${elapsedTime.toFixed(1)}s`;
+        finalDeathsEl.textContent = deaths;
+
+        confetti = [];
+        const colors = ['#ff1e8a', '#ff5cb8', '#ffd700', '#00ff88', '#ffffff'];
+        for (let i = 0; i < 150; i++) {
+            confetti.push({
+                x: Math.random() * LOGICAL_W,
+                y: -20 - Math.random() * 350,
+                vx: (Math.random() - 0.5) * 140,
+                vy: 130 + Math.random() * 210,
+                size: 6 + Math.random() * 7,
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 7,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+
+        victoryModal.classList.remove('hidden');
+    }
+
+    // Funciones de colisión
+    function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+        const closestX = Math.max(rx, Math.min(cx, rx + rw));
+        const closestY = Math.max(ry, Math.min(cy, ry + rh));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        return (dx * dx + dy * dy) < (cr * cr);
+    }
+
+    function circleSegmentCollide(cx, cy, cr, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        const distSq = (cx - projX) * (cx - projX) + (cy - projY) * (cy - projY);
+        return distSq <= (cr + 2.5) * (cr + 2.5);
+    }
+
+    function isAngleInArc(angle, startArc, arcLen) {
+        const twoPi = Math.PI * 2;
+        const a = ((angle % twoPi) + twoPi) % twoPi;
+        const s = ((startArc % twoPi) + twoPi) % twoPi;
+        const e = s + arcLen;
+        if (e <= twoPi) {
+            return a >= s && a <= e;
+        }
+        return a >= s || a <= (e - twoPi);
+    }
+
+    // Actualización lógica
+    function update(dt) {
+        globalTime += dt;
+
+        // Actualizar partículas
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 0.93;
+            p.vy *= 0.93;
+            p.life -= p.decay * dt;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        if (gameState === 'VICTORY') {
+            for (const c of confetti) {
+                c.x += c.vx * dt + Math.sin(globalTime * 4 + c.angle) * 35 * dt;
+                c.y += c.vy * dt;
+                c.angle += c.spin * dt;
+                if (c.y > LOGICAL_H + 20) {
+                    c.y = -20;
+                    c.x = Math.random() * LOGICAL_W;
+                }
+            }
+            return;
+        }
+
+        if (gameState !== 'PLAYING') return;
+
+        if (phaseBannerTimer > 0) {
+            phaseBannerTimer = Math.max(0, phaseBannerTimer - dt);
+        }
+
+        elapsedTime = (performance.now() - startTime) / 1000;
+        timerDisplayEl.textContent = `${elapsedTime.toFixed(1)}s`;
+
+        // Escudos de meta por fase
+        if (currentPhase === 1) {
+            const totalCycle = phase1Shield.activeDuration + phase1Shield.offDuration;
+            phase1Shield.timer = (phase1Shield.timer + dt) % totalCycle;
+            phase1Shield.isActive = phase1Shield.timer < phase1Shield.activeDuration;
+        } else {
+            phase2Shield.angle += phase2Shield.speed * dt;
+        }
+
+        // Movimiento por teclado
+        let moveX = 0;
+        let moveY = 0;
+        if (keys['w'] || keys['arrowup']) moveY -= 1;
+        if (keys['s'] || keys['arrowdown']) moveY += 1;
+        if (keys['a'] || keys['arrowleft']) moveX -= 1;
+        if (keys['d'] || keys['arrowright']) moveX += 1;
+
+        if (moveX !== 0 || moveY !== 0) {
+            const len = Math.hypot(moveX, moveY);
+            player.x += (moveX / len) * player.speed * dt;
+            player.y += (moveY / len) * player.speed * dt;
+        }
+
+        // Estela del jugador
+        player.trail.push({ x: player.x, y: player.y });
+        if (player.trail.length > 13) player.trail.shift();
+
+        // Actualizar orbes patrullando
+        for (const m of movers) {
+            m.x += m.vx * dt;
+            m.y += m.vy * dt;
+            if (m.vx !== 0 && (m.x < m.minX || m.x > m.maxX)) {
+                m.vx *= -1;
+                m.x = Math.max(m.minX, Math.min(m.maxX, m.x));
+            }
+            if (m.vy !== 0 && (m.y < m.minY || m.y > m.maxY)) {
+                m.vy *= -1;
+                m.y = Math.max(m.minY, Math.min(m.maxY, m.y));
+            }
+        }
+
+        // Actualizar láseres giratorios
+        for (const l of lasers) {
+            if (l.speed) {
+                l.angle += l.speed * dt;
+            }
+        }
+
+        // Actualizar torretas y proyectiles
+        for (const t of turrets) {
+            t.cooldown -= dt;
+            if (t.cooldown <= 0) {
+                t.cooldown = t.interval;
+                const spread = (Math.random() - 0.5) * 0.9;
+                const ang = t.angleBase + spread;
+                const spd = 210 + Math.random() * 75;
+                bullets.push({
+                    x: t.x,
+                    y: t.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: 5
+                });
+            }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const b = bullets[i];
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            if (b.x < 16 || b.x > LOGICAL_W - 16 || b.y < 16 || b.y > LOGICAL_H - 16) {
+                bullets.splice(i, 1);
+            }
+        }
+
+        // Comprobar colisiones con muros
+        for (const w of walls) {
+            if (circleRectCollide(player.x, player.y, player.radius, w.x, w.y, w.w, w.h)) {
+                triggerDeath();
+                return;
+            }
+        }
+
+        // Comprobar colisiones con orbes
+        for (const m of movers) {
+            if (Math.hypot(player.x - m.x, player.y - m.y) < player.radius + m.r - 1.5) {
+                triggerDeath();
+                return;
+            }
+        }
+
+        // Comprobar colisiones con láseres
+        for (const l of lasers) {
+            if (l.speed) {
+                const x1 = l.double ? l.cx - Math.cos(l.angle) * l.length : l.cx;
+                const y1 = l.double ? l.cy - Math.sin(l.angle) * l.length : l.cy;
+                const x2 = l.cx + Math.cos(l.angle) * l.length;
+                const y2 = l.cy + Math.sin(l.angle) * l.length;
+                if (circleSegmentCollide(player.x, player.y, player.radius, x1, y1, x2, y2)) {
+                    triggerDeath();
+                    return;
+                }
+            } else {
+                const cycle = ((globalTime + l.phase) % l.period) / l.period;
+                const isActive = cycle < l.activeRatio;
+                if (isActive && circleSegmentCollide(player.x, player.y, player.radius, l.x1, l.y1, l.x2, l.y2)) {
+                    triggerDeath();
+                    return;
+                }
+            }
+        }
+
+        // Comprobar colisiones con proyectiles
+        for (const b of bullets) {
+            if (Math.hypot(player.x - b.x, player.y - b.y) < player.radius + b.r) {
+                triggerDeath();
+                return;
+            }
+        }
+
+        // Colisión con el escudo de la meta
+        if (currentPhase === 1) {
+            if (phase1Shield.isActive) {
+                const dist = Math.hypot(player.x - phase1Shield.cx, player.y - phase1Shield.cy);
+                const innerR = phase1Shield.radius - phase1Shield.thickness / 2;
+                const outerR = phase1Shield.radius + phase1Shield.thickness / 2;
+                if (dist + player.radius >= innerR && dist - player.radius <= outerR) {
+                    triggerDeath();
+                    return;
+                }
+            }
+        } else {
+            const dist = Math.hypot(player.x - phase2Shield.cx, player.y - phase2Shield.cy);
+            const innerR = phase2Shield.radius - phase2Shield.thickness / 2;
+            const outerR = phase2Shield.radius + phase2Shield.thickness / 2;
+            if (dist + player.radius >= innerR && dist - player.radius <= outerR) {
+                const angToPlayer = Math.atan2(player.y - phase2Shield.cy, player.x - phase2Shield.cx);
+                if (isAngleInArc(angToPlayer, phase2Shield.angle, phase2Shield.arcLength)) {
+                    triggerDeath();
+                    return;
+                }
+            }
+        }
+
+        // Comprobar llegada a la Meta
+        if (Math.hypot(player.x - goal.x, player.y - goal.y) < player.radius + goal.radius - 3) {
+            if (currentPhase === 1) {
+                if (!phase1Shield.isActive) {
+                    advanceToPhase2();
+                }
+            } else {
+                triggerVictory();
+            }
+        }
+    }
+
+    // Dibujado en el Canvas
+    function draw() {
+        ctx.save();
+        ctx.scale(scale, scale);
+
+        // 1. Fondo marrón oscuro cálido
+        ctx.fillStyle = '#1f1410';
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        // 2. Patrón sutil de manchas de leopardo
+        for (const spot of leopardSpots) {
+            ctx.save();
+            ctx.translate(spot.x, spot.y);
+            ctx.rotate(spot.rot);
+            ctx.fillStyle = spot.isPinkish ? 'rgba(255, 92, 184, 0.055)' : 'rgba(58, 35, 26, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, spot.rx, spot.ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 30, 138, 0.06)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 3. Zona de inicio
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 92, 184, 0.09)';
+        ctx.beginPath();
+        ctx.arc(START_POS.x, START_POS.y, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 92, 184, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Portal Verde (Meta)
+        ctx.save();
+        ctx.translate(goal.x, goal.y);
+        ctx.rotate(globalTime * 2.2);
+        ctx.shadowBlur = 24;
+        ctx.shadowColor = '#00ff88';
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(-17, -17, 34, 34);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = 'rgba(0, 255, 136, 0.35)';
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.strokeRect(-14, -14, 28, 28);
+        ctx.restore();
+
+        // 5. Escudo de Meta y Etiquetas
+        ctx.save();
+        ctx.textAlign = 'center';
+        if (currentPhase === 1) {
+            if (phase1Shield.isActive) {
+                const timeLeft = phase1Shield.activeDuration - phase1Shield.timer;
+                const isBlinking = timeLeft <= 0.6 && Math.floor(globalTime * 20) % 2 === 0;
+                ctx.shadowBlur = isBlinking ? 6 : 20;
+                ctx.shadowColor = '#ff1e8a';
+                ctx.strokeStyle = isBlinking ? 'rgba(255, 182, 193, 0.6)' : '#ff1e8a';
+                ctx.lineWidth = phase1Shield.thickness;
+                ctx.beginPath();
+                ctx.arc(phase1Shield.cx, phase1Shield.cy, phase1Shield.radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#ff85c8';
+                ctx.font = 'bold 11px Orbitron, sans-serif';
+                ctx.fillText('FASE 2', goal.x, goal.y - 68);
+            } else {
+                // Escudo desactivado (1.0s)
+                ctx.strokeStyle = 'rgba(0, 255, 136, 0.4)';
+                ctx.setLineDash([6, 6]);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(phase1Shield.cx, phase1Shield.cy, phase1Shield.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#00ff88';
+                ctx.fillStyle = '#00ff88';
+                ctx.font = '900 13px Orbitron, sans-serif';
+                ctx.fillText('¡ENTRA!', goal.x, goal.y - 68);
+            }
+        } else {
+            // Escudo semicircular giratorio en Fase 2
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#ff1e8a';
+            ctx.strokeStyle = '#ff1e8a';
+            ctx.lineWidth = phase2Shield.thickness;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(
+                phase2Shield.cx,
+                phase2Shield.cy,
+                phase2Shield.radius,
+                phase2Shield.angle,
+                phase2Shield.angle + phase2Shield.arcLength
+            );
+            ctx.stroke();
+
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#00ff88';
+            ctx.fillStyle = '#00ff88';
+            ctx.font = '900 11px Orbitron, sans-serif';
+            ctx.fillText('META FINAL', goal.x, goal.y - 68);
+        }
+        ctx.restore();
+
+        // 6. Muros rosa neón
+        ctx.save();
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = 'rgba(255, 30, 138, 0.5)';
+        for (const w of walls) {
+            ctx.fillStyle = '#2b1b15';
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = '#ff1e8a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+        }
+        ctx.restore();
+
+        // 7. Láseres
+        ctx.save();
+        for (const l of lasers) {
+            if (l.speed) {
+                const x1 = l.double ? l.cx - Math.cos(l.angle) * l.length : l.cx;
+                const y1 = l.double ? l.cy - Math.sin(l.angle) * l.length : l.cy;
+                const x2 = l.cx + Math.cos(l.angle) * l.length;
+                const y2 = l.cy + Math.sin(l.angle) * l.length;
+
+                ctx.shadowBlur = 16;
+                ctx.shadowColor = '#ff1e8a';
+                ctx.strokeStyle = '#ff1e8a';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                ctx.fillStyle = '#ff5cb8';
+                ctx.beginPath();
+                ctx.arc(l.cx, l.cy, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const cycle = ((globalTime + l.phase) % l.period) / l.period;
+                const isActive = cycle < l.activeRatio;
+                const isWarning = !isActive && cycle > 0.72;
+
+                if (isActive) {
+                    ctx.shadowBlur = 18;
+                    ctx.shadowColor = '#ff1e8a';
+                    ctx.strokeStyle = '#ff1e8a';
+                    ctx.lineWidth = 5.5;
+                    ctx.beginPath();
+                    ctx.moveTo(l.x1, l.y1);
+                    ctx.lineTo(l.x2, l.y2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 1.8;
+                    ctx.stroke();
+                } else if (isWarning) {
+                    ctx.strokeStyle = 'rgba(255, 200, 100, 0.6)';
+                    ctx.setLineDash([6, 6]);
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(l.x1, l.y1);
+                    ctx.lineTo(l.x2, l.y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+        }
+        ctx.restore();
+
+        // 8. Orbes patrullando
+        ctx.save();
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = '#ff1e8a';
+        for (const m of movers) {
+            ctx.fillStyle = '#ff1e8a';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffd1e8';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // 9. Torretas naranjas y proyectiles amarillos
+        ctx.save();
+        for (const t of turrets) {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#ff8c00';
+            ctx.fillStyle = '#ff8c00';
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ffe600';
+        ctx.fillStyle = '#ffe600';
+        for (const b of bullets) {
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // 10. Jugador (Orbe brillante blanco con halo rosa neón)
+        if (gameState !== 'VICTORY') {
+            for (let i = 0; i < player.trail.length; i++) {
+                const pt = player.trail[i];
+                const ratio = (i + 1) / player.trail.length;
+                ctx.fillStyle = `rgba(255, 30, 138, ${ratio * 0.4})`;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, player.radius * ratio * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.shadowBlur = 22;
+            ctx.shadowColor = '#ff1e8a';
+            ctx.fillStyle = '#ff1e8a';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius + 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 11. Partículas de explosión
+        for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 12. Confeti en victoria
+        if (gameState === 'VICTORY') {
+            for (const c of confetti) {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.rotate(c.angle);
+                ctx.fillStyle = c.color;
+                ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+                ctx.restore();
+            }
+        }
+
+        // 13. Aviso visual breve al entrar en Fase 2
+        if (gameState === 'PLAYING' && phaseBannerTimer > 0) {
+            const alpha = Math.min(1, phaseBannerTimer * 1.6);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = 'rgba(31, 20, 16, 0.9)';
+            ctx.strokeStyle = '#00ff88';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(LOGICAL_W / 2 - 160, LOGICAL_H / 2 - 42, 320, 84, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#00ff88';
+            ctx.font = '900 26px Orbitron, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('FASE 2 / 2', LOGICAL_W / 2, LOGICAL_H / 2 - 4);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '600 15px Rajdhani, sans-serif';
+            ctx.fillText('¡Llega a la META FINAL!', LOGICAL_W / 2, LOGICAL_H / 2 + 22);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    // Bucle principal
+    function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(loop);
+    }
+
+    // Inicio y reinicio de partida
+    function startGame() {
+        initAudio();
+        deaths = 0;
+        deathCountEl.textContent = '0';
+        startTime = performance.now();
+        elapsedTime = 0;
+        particles = [];
+        confetti = [];
+
+        loadPhase(1);
+
+        startModal.classList.add('hidden');
+        victoryModal.classList.add('hidden');
+        hud.classList.remove('hidden');
+        gameState = 'PLAYING';
+        resizeCanvas();
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+    document.getElementById('btn-menu').addEventListener('click', () => {
+        gameState = 'MENU';
+        hud.classList.add('hidden');
+        victoryModal.classList.add('hidden');
+        startModal.classList.remove('hidden');
+    });
+
+    window.addEventListener('load', () => {
+        loadPhase(1);
+        resizeCanvas();
+        requestAnimationFrame(loop);
+    });
+})();
+</script>
+</body>
+</html>
