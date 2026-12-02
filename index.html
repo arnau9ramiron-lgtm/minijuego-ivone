@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minijuego Ivone Canelon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos base y tipografía */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #261914; /* Fondo marróncito elegante */
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        /* Estética Fucsia, Leopardo y Marrón elegante */
+        .neon-text-pink {
+            text-shadow: 0 0 10px rgba(255, 0, 128, 0.9), 0 0 20px rgba(255, 105, 180, 0.6);
+        }
+        .neon-text-gold {
+            text-shadow: 0 0 12px rgba(255, 215, 0, 0.9), 0 0 25px rgba(255, 140, 0, 0.6);
+        }
+        .neon-box-pink {
+            box-shadow: 0 0 25px rgba(255, 0, 128, 0.3), inset 0 0 15px rgba(255, 105, 180, 0.1);
+            border: 2px solid rgba(255, 105, 180, 0.5);
+            background: rgba(38, 25, 20, 0.95);
+        }
+        .btn-leopard {
+            background: linear-gradient(135deg, #ff1493 0%, #ff69b4 50%, #db7093 100%);
+            box-shadow: 0 0 20px rgba(255, 20, 147, 0.6);
+            transition: all 0.2s ease;
+            color: #fff;
+        }
+        .btn-leopard:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 0 30px rgba(255, 105, 180, 0.9);
+        }
+        .btn-leopard:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #36221a 0%, #1a100c 100%);
+        }
+        canvas {
+            display: block;
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(255, 0, 128, 0.25), 0 0 20px rgba(0, 0, 0, 0.9);
+            border: 3px solid #ff69b4;
+            background-color: #1e130f;
+        }
+
+        /* Estilo Wordle para las fichas de letras/números */
+        .wordle-tile {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #2e1e17;
+            border: 2px solid #ff69b4;
+            color: #fff;
+            font-weight: 800;
+            border-radius: 6px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-5px, 3px); }
+            40% { transform: translate(5px, -3px); }
+            60% { transform: translate(-3px, -3px); }
+            80% { transform: translate(3px, 3px); }
+        }
+        .shake-active {
+            animation: shake 0.22s cubic-bezier(.36,.07,.19,.97) both;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- HUD Superior -->
+    <div id="hud" class="hidden w-full max-w-5xl px-4 py-2 flex justify-between items-center z-10">
+        <div class="flex items-center gap-4">
+            <div class="bg-[#33221b]/90 border border-pink-500/50 px-4 py-1.5 rounded-xl flex items-center gap-2 shadow-lg">
+                <span class="text-pink-400 text-lg">🐾</span>
+                <span class="text-pink-200 text-sm font-semibold uppercase tracking-wider">Muertes:</span>
+                <span id="death-count" class="font-orbitron text-xl font-bold text-pink-300 neon-text-pink">0</span>
+            </div>
+            <div class="bg-[#33221b]/90 border border-fuchsia-500/50 px-4 py-1.5 rounded-xl flex items-center gap-2 shadow-lg">
+                <span class="text-fuchsia-400 text-lg">⏱️</span>
+                <span class="text-pink-200 text-sm font-semibold uppercase tracking-wider">Tiempo:</span>
+                <span id="timer-display" class="font-orbitron text-xl font-bold text-fuchsia-300">0.0s</span>
+            </div>
+        </div>
+
+        <button id="btn-menu" class="bg-[#38241d] hover:bg-[#472e25] text-pink-100 border border-pink-600 px-3.5 py-1.5 rounded-xl text-sm font-bold tracking-wide transition cursor-pointer">
+            ⚙️ Menú
+        </button>
+    </div>
+
+    <!-- Área del Canvas -->
+    <div id="canvas-wrapper" class="relative flex items-center justify-center w-full flex-1 p-2 sm:p-4">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- Pantalla de Inicio -->
+    <div id="start-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="neon-box-pink rounded-2xl max-w-lg w-full p-6 sm:p-8 text-center relative overflow-hidden">
+            <div class="inline-block px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400 text-pink-300 text-xs font-bold tracking-widest uppercase mb-3">
+                🐾 Leopardo Rosa & Marrón Elegante
+            </div>
+            <h1 class="font-orbitron text-2xl sm:text-3xl font-black text-white neon-text-pink mb-2 tracking-tight">
+                MINIJUEGO IVONE CANELON
+            </h1>
+            <p class="text-pink-200 text-sm sm:text-base mb-6 leading-relaxed">
+                Esquiva los obstáculos y guía tu núcleo hasta el <span class="text-emerald-400 font-bold">Portal Esmeralda</span>. ¡Reaparición instantánea al chocar!
+            </p>
+
+            <!-- Controles -->
+            <div class="grid grid-cols-2 gap-2 text-xs text-pink-200 mb-6 bg-[#33221b]/60 p-3 rounded-xl border border-pink-900/60">
+                <div class="flex items-center justify-center gap-2">
+                    <span class="bg-[#422c24] px-2 py-1 rounded font-mono text-pink-300">WASD / Flechas</span>
+                    <span>Mover</span>
+                </div>
+                <div class="flex items-center justify-center gap-2">
+                    <span class="bg-[#422c24] px-2 py-1 rounded font-mono text-pink-300">Ratón / Táctil</span>
+                    <span>Arrastrar</span>
+                </div>
+            </div>
+
+            <button id="btn-start" class="btn-leopard w-full py-3.5 rounded-xl font-orbitron font-bold text-white text-base sm:text-lg tracking-wider uppercase cursor-pointer">
+                ¡Jugar Ahora!
+            </button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Victoria (Estilo Wordle) -->
+    <div id="victory-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-40">
+        <div class="bg-[#241712] border-2 border-pink-500/80 shadow-[0_0_50px_rgba(255,105,180,0.4)] rounded-2xl max-w-lg w-full p-6 sm:p-8 text-center relative">
+            <div class="text-4xl mb-2">🏆💖</div>
+            <h2 class="font-orbitron text-2xl sm:text-3xl font-black text-amber-300 neon-text-gold uppercase tracking-wider mb-5">
+                ¡VICTORIA CONSEGUIDA!
+            </h2>
+            
+            <!-- Mensaje Especial Estilo Wordle (número arriba pequeño, 6 grande abajo) -->
+            <div class="bg-[#19100d] border border-pink-500/40 rounded-xl p-5 mb-6 flex flex-col items-center justify-center shadow-inner">
+                <div class="wordle-tile flex-col w-28 h-28 sm:w-32 sm:h-32 bg-[#d7c2ad] border-2 border-[#b59b82] text-[#2b1b15] shadow-xl">
+                    <span class="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#593c2e] mb-0.5">
+                        número
+                    </span>
+                    <span class="font-orbitron text-5xl sm:text-6xl font-black text-[#2b1b15] leading-none">
+                        6
+                    </span>
+                </div>
+            </div>
+
+            <!-- Estadísticas de la partida -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-[#33221b]/90 border border-pink-500/40 rounded-xl p-3">
+                    <div class="text-xs text-pink-300 uppercase font-bold">Intentos</div>
+                    <div id="final-deaths" class="font-orbitron text-2xl font-black text-pink-400 mt-1">0</div>
+                </div>
+                <div class="bg-[#33221b]/90 border border-fuchsia-500/40 rounded-xl p-3">
+                    <div class="text-xs text-pink-300 uppercase font-bold">Tiempo</div>
+                    <div id="final-time" class="font-orbitron text-2xl font-black text-fuchsia-300 mt-1">0.0s</div>
+                </div>
+            </div>
+
+            <button id="btn-restart" class="btn-leopard w-full py-3.5 rounded-xl font-orbitron font-bold text-white text-base sm:text-lg tracking-wider uppercase cursor-pointer">
+                Jugar de Nuevo
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * MINIJUEGO IVONE CANELON
+ * Versión con estética marrón elegante, leopardo rosa y mensaje estilo Wordle.
+ */
+(function() {
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container');
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+
+    // Elementos UI
+    const hud = document.getElementById('hud');
+    const startModal = document.getElementById('start-modal');
+    const victoryModal = document.getElementById('victory-modal');
+    const deathCountEl = document.getElementById('death-count');
+    const timerDisplayEl = document.getElementById('timer-display');
+    const finalDeathsEl = document.getElementById('final-deaths');
+    const finalTimeEl = document.getElementById('final-time');
+
+    // Dimensiones lógicas del nivel (ajustadas para que todo el mapa sea 100% visible)
+    const LOGICAL_W = 1200;
+    const LOGICAL_H = 560;
+    let scale = 1;
+
+    // Estado del juego
+    let gameState = 'MENU'; // MENU, PLAYING, VICTORY
+    let deaths = 0;
+    let startTime = 0;
+    let elapsedTime = 0;
+    let lastTimestamp = 0;
+    let globalTime = 0;
+
+    // Audio sintetizado
+    let audioCtx = null;
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'death') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            } else if (type === 'win') {
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.type = 'sine';
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.frequency.setValueAtTime(freq, now + i * 0.1);
+                    g.gain.setValueAtTime(0.18, now + i * 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.5);
+                    o.start(now + i * 0.1);
+                    o.stop(now + i * 0.1 + 0.51);
+                });
+            }
+        } catch (e) {}
+    }
+
+    // Jugador
+    const SPAWN = { x: 65, y: 280 };
+    const player = {
+        x: SPAWN.x,
+        y: SPAWN.y,
+        radius: 8.5,
+        speed: 255,
+        trail: []
+    };
+
+    // Portal de Meta (dentro del gran círculo rosa a la derecha, 100% visible y alcanzable)
+    const goal = {
+        x: 1125,
+        y: 280,
+        radius: 24
+    };
+
+    // Controles
+    const keys = {};
+    let pointerActive = false;
+    let pointerTarget = { x: SPAWN.x, y: SPAWN.y };
+
+    let particles = [];
+    let confetti = [];
+
+    // Diseño del nivel contenido dentro de los 1200x560 píxeles visibles
+    const walls = [
+        { x: 0, y: 0, w: 1200, h: 16 },
+        { x: 0, y: 544, w: 1200, h: 16 },
+        { x: 0, y: 0, w: 16, h: 560 },
+        { x: 1184, y: 0, w: 16, h: 560 },
+
+        // Tramo 1
+        { x: 130, y: 16, w: 20, h: 190 },
+        { x: 130, y: 350, w: 20, h: 194 },
+
+        { x: 245, y: 70, w: 20, h: 420 },
+        { x: 355, y: 50, w: 20, h: 440 },
+
+        // Tramo 2
+        { x: 470, y: 16, w: 20, h: 160 },
+        { x: 470, y: 380, w: 20, h: 164 },
+        { x: 580, y: 110, w: 20, h: 340 },
+
+        { x: 690, y: 60, w: 20, h: 440 },
+
+        // Tramo 3 (Zona de entrada al anillo final)
+        { x: 800, y: 110, w: 130, h: 20 },
+        { x: 800, y: 430, w: 130, h: 20 },
+        { x: 865, y: 200, w: 20, h: 160 },
+
+        // Escudo frente al portal verde (hay que rodearlo por arriba o abajo dentro del anillo)
+        { x: 1035, y: 215, w: 18, h: 130 }
+    ];
+
+    const movers = [
+        { x: 185, y: 50, r: 9, vx: 0, vy: 280, minY: 35, maxY: 525 },
+        { x: 210, y: 510, r: 9, vx: 0, vy: -280, minY: 35, maxY: 525 },
+        { x: 300, y: 100, r: 8, vx: 0, vy: 310, minY: 35, maxY: 525 },
+        { x: 535, y: 70, r: 9, vx: 0, vy: -290, minY: 35, maxY: 525 },
+        { x: 635, y: 480, r: 9, vx: 230, vy: 0, minX: 610, maxX: 850 },
+        { x: 745, y: 65, r: 9, vx: 230, vy: 0, minX: 720, maxX: 980 },
+        { x: 910, y: 495, r: 9, vx: -230, vy: 0, minX: 750, maxX: 1010 },
+        { x: 1005, y: 80, r: 8, vx: 0, vy: 290, minY: 40, maxY: 520 }
+    ];
+
+    const lasers = [
+        { cx: 535, cy: 280, length: 55, angle: 0, speed: 2.8, double: true },
+        { cx: 970, cy: 280, length: 48, angle: Math.PI / 4, speed: -3.1, double: true },
+        { x1: 721, y1: 186, x2: 721, y2: 374, period: 2.0, activeRatio: 0.4, phase: 0 }
+    ];
+
+    const shrinkingZone = {
+        cx: 1125,
+        cy: 280,
+        minR: 34,
+        maxR: 92,
+        currentR: 92,
+        speed: 2.1
+    };
+
+    let bullets = [];
+    const turrets = [
+        { x: 470, y: 280, cooldown: 0, interval: 1.1, angleBase: Math.PI },
+        { x: 800, y: 280, cooldown: 0.5, interval: 1.0, angleBase: 0 }
+    ];
+
+    const leopardSpots = [
+        { x: 180, y: 120, rx: 14, ry: 9, rot: 0.5 },
+        { x: 280, y: 420, rx: 16, ry: 10, rot: -0.4 },
+        { x: 510, y: 250, rx: 18, ry: 12, rot: 0.2 },
+        { x: 650, y: 150, rx: 15, ry: 11, rot: -0.8 },
+        { x: 890, y: 450, rx: 17, ry: 10, rot: 0.7 },
+        { x: 1060, y: 140, rx: 15, ry: 10, rot: -0.5 }
+    ];
+
+    function resizeCanvas() {
+        const rect = canvasWrapper.getBoundingClientRect();
+        const availW = rect.width - 16;
+        const availH = rect.height - 16;
+        const ratio = LOGICAL_W / LOGICAL_H;
+
+        let renderW = availW;
+        let renderH = availW / ratio;
+
+        if (renderH > availH) {
+            renderH = availH;
+            renderW = availH * ratio;
+        }
+
+        canvas.style.width = `${Math.floor(renderW)}px`;
+        canvas.style.height = `${Math.floor(renderH)}px`;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(renderW * dpr);
+        canvas.height = Math.floor(renderH * dpr);
+        scale = (renderW / LOGICAL_W) * dpr;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener('keydown', (e) => {
+        keys[e.key.toLowerCase()] = true;
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+            if (gameState === 'PLAYING') e.preventDefault();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+    });
+
+    function getLogicalCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+            y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+        };
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        pointerActive = true;
+        pointerTarget = getLogicalCoords(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!pointerActive || gameState !== 'PLAYING') return;
+        pointerTarget = getLogicalCoords(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+        pointerActive = false;
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+        if (gameState !== 'PLAYING') return;
+        e.preventDefault();
+        pointerActive = true;
+        const t = e.touches[0];
+        pointerTarget = getLogicalCoords(t.clientX, t.clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+        if (!pointerActive || gameState !== 'PLAYING') return;
+        e.preventDefault();
+        const t = e.touches[0];
+        pointerTarget = getLogicalCoords(t.clientX, t.clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+        pointerActive = false;
+    });
+
+    function spawnExplosion(x, y, color, count = 26) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 50 + Math.random() * 240;
+            particles.push({
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1,
+                decay: 1.6 + Math.random() * 1.5,
+                size: 2 + Math.random() * 5,
+                color
+            });
+        }
+    }
+
+    function triggerDeath() {
+        deaths++;
+        deathCountEl.textContent = deaths;
+        playSound('death');
+
+        spawnExplosion(player.x, player.y, '#ff1493', 30);
+        spawnExplosion(SPAWN.x, SPAWN.y, '#ff69b4', 12);
+
+        container.classList.remove('shake-active');
+        void container.offsetWidth;
+        container.classList.add('shake-active');
+
+        player.x = SPAWN.x;
+        player.y = SPAWN.y;
+        player.trail = [];
+        pointerActive = false;
+    }
+
+    function triggerVictory() {
+        gameState = 'VICTORY';
+        playSound('win');
+        finalDeathsEl.textContent = deaths;
+        finalTimeEl.textContent = `${elapsedTime.toFixed(1)}s`;
+
+        confetti = [];
+        const colors = ['#ff1493', '#ff69b4', '#ffd700', '#da70d6', '#ffb6c1', '#ffffff'];
+        for (let i = 0; i < 150; i++) {
+            confetti.push({
+                x: Math.random() * LOGICAL_W,
+                y: -20 - Math.random() * 300,
+                vx: (Math.random() - 0.5) * 160,
+                vy: 130 + Math.random() * 220,
+                size: 6 + Math.random() * 8,
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 7,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+
+        victoryModal.classList.remove('hidden');
+    }
+
+    function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+        const closestX = Math.max(rx, Math.min(cx, rx + rw));
+        const closestY = Math.max(ry, Math.min(cy, ry + rh));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        return (dx * dx + dy * dy) < (cr * cr);
+    }
+
+    function circleSegmentCollide(cx, cy, cr, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        const distSq = (cx - projX) ** 2 + (cy - projY) ** 2;
+        return distSq <= (cr + 3) ** 2;
+    }
+
+    function update(dt) {
+        globalTime += dt;
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+            p.life -= p.decay * dt;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        if (gameState === 'VICTORY') {
+            for (const c of confetti) {
+                c.x += c.vx * dt + Math.sin(globalTime * 4 + c.angle) * 35 * dt;
+                c.y += c.vy * dt;
+                c.angle += c.spin * dt;
+                if (c.y > LOGICAL_H + 20) {
+                    c.y = -20;
+                    c.x = Math.random() * LOGICAL_W;
+                }
+            }
+            return;
+        }
+
+        if (gameState !== 'PLAYING') return;
+
+        elapsedTime = (performance.now() - startTime) / 1000;
+        timerDisplayEl.textContent = `${elapsedTime.toFixed(1)}s`;
+
+        let moveX = 0;
+        let moveY = 0;
+        if (keys['w'] || keys['arrowup']) moveY -= 1;
+        if (keys['s'] || keys['arrowdown']) moveY += 1;
+        if (keys['a'] || keys['arrowleft']) moveX -= 1;
+        if (keys['d'] || keys['arrowright']) moveX += 1;
+
+        if (moveX !== 0 || moveY !== 0) {
+            pointerActive = false;
+            const len = Math.hypot(moveX, moveY);
+            player.x += (moveX / len) * player.speed * dt;
+            player.y += (moveY / len) * player.speed * dt;
+        } else if (pointerActive) {
+            const dx = pointerTarget.x - player.x;
+            const dy = pointerTarget.y - player.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 2) {
+                const step = Math.min(dist, player.speed * 1.1 * dt);
+                player.x += (dx / dist) * step;
+                player.y += (dy / dist) * step;
+            }
+        }
+
+        player.trail.push({ x: player.x, y: player.y });
+        if (player.trail.length > 12) player.trail.shift();
+
+        for (const m of movers) {
+            m.x += m.vx * dt;
+            m.y += m.vy * dt;
+            if (m.vx !== 0 && (m.x < m.minX || m.x > m.maxX)) {
+                m.vx *= -1;
+                m.x = Math.max(m.minX, Math.min(m.maxX, m.x));
+            }
+            if (m.vy !== 0 && (m.y < m.minY || m.y > m.maxY)) {
+                m.vy *= -1;
+                m.y = Math.max(m.minY, Math.min(m.maxY, m.y));
+            }
+        }
+
+        for (const l of lasers) {
+            if (l.speed) {
+                l.angle += l.speed * dt;
+            }
+        }
+
+        const pulse = (Math.sin(globalTime * shrinkingZone.speed) + 1) / 2;
+        shrinkingZone.currentR = shrinkingZone.minR + pulse * (shrinkingZone.maxR - shrinkingZone.minR);
+
+        for (const t of turrets) {
+            t.cooldown -= dt;
+            if (t.cooldown <= 0) {
+                t.cooldown = t.interval;
+                const spread = (Math.random() - 0.5) * 1.0;
+                const ang = t.angleBase + spread;
+                const spd = 190 + Math.random() * 80;
+                bullets.push({
+                    x: t.x,
+                    y: t.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    wobblePhase: Math.random() * Math.PI * 2,
+                    r: 5
+                });
+            }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const b = bullets[i];
+            b.wobblePhase += 8 * dt;
+            b.x += (b.vx + Math.cos(b.wobblePhase) * 30) * dt;
+            b.y += (b.vy + Math.sin(b.wobblePhase) * 30) * dt;
+
+            if (b.x < 20 || b.x > 1180 || b.y < 20 || b.y > 540) {
+                bullets.splice(i, 1);
+            }
+        }
+
+        for (const w of walls) {
+            if (circleRectCollide(player.x, player.y, player.radius, w.x, w.y, w.w, w.h)) {
+                triggerDeath();
+                return;
+            }
+        }
+
+        for (const m of movers) {
+            if (Math.hypot(player.x - m.x, player.y - m.y) < player.radius + m.r - 2) {
+                triggerDeath();
+                return;
+            }
+        }
+
+        for (const l of lasers) {
+            if (l.speed) {
+                const x1 = l.double ? l.cx - Math.cos(l.angle) * l.length : l.cx;
+                const y1 = l.double ? l.cy - Math.sin(l.angle) * l.length : l.cy;
+                const x2 = l.cx + Math.cos(l.angle) * l.length;
+                const y2 = l.cy + Math.sin(l.angle) * l.length;
+                if (circleSegmentCollide(player.x, player.y, player.radius, x1, y1, x2, y2)) {
+                    triggerDeath();
+                    return;
+                }
+            } else {
+                const cycle = ((globalTime + l.phase) % l.period) / l.period;
+                const isActive = cycle < l.activeRatio;
+                if (isActive && circleSegmentCollide(player.x, player.y, player.radius, l.x1, l.y1, l.x2, l.y2)) {
+                    triggerDeath();
+                    return;
+                }
+            }
+        }
+
+        const distToZoneCenter = Math.hypot(player.x - shrinkingZone.cx, player.y - shrinkingZone.cy);
+        const outerDangerRadius = 95;
+        if (distToZoneCenter < outerDangerRadius && distToZoneCenter > shrinkingZone.currentR - player.radius) {
+            triggerDeath();
+            return;
+        }
+
+        for (const b of bullets) {
+            if (Math.hypot(player.x - b.x, player.y - b.y) < player.radius + b.r) {
+                triggerDeath();
+                return;
+            }
+        }
+
+        if (Math.hypot(player.x - goal.x, player.y - goal.y) < player.radius + goal.radius - 4) {
+            triggerVictory();
+        }
+    }
+
+    function draw() {
+        ctx.save();
+        ctx.scale(scale, scale);
+
+        // Fondo marrón elegante
+        ctx.fillStyle = '#1c120e';
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        ctx.fillStyle = 'rgba(255, 105, 180, 0.05)';
+        for (const spot of leopardSpots) {
+            ctx.save();
+            ctx.translate(spot.x, spot.y);
+            ctx.rotate(spot.rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, spot.rx, spot.ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        ctx.fillStyle = 'rgba(255, 105, 180, 0.08)';
+        ctx.beginPath();
+        ctx.arc(SPAWN.x, SPAWN.y, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 105, 180, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const outerDangerRadius = 95;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(shrinkingZone.cx, shrinkingZone.cy, outerDangerRadius, 0, Math.PI * 2);
+        ctx.arc(shrinkingZone.cx, shrinkingZone.cy, shrinkingZone.currentR, 0, Math.PI * 2, true);
+        ctx.fillStyle = 'rgba(255, 20, 147, 0.18)';
+        ctx.fill();
+
+        ctx.strokeStyle = '#ff1493';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(shrinkingZone.cx, shrinkingZone.cy, shrinkingZone.currentR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Portal Esmeralda (Meta) con etiqueta visual clara
+        ctx.save();
+        ctx.translate(goal.x, goal.y);
+        ctx.rotate(globalTime * 2);
+        ctx.shadowBlur = 24;
+        ctx.shadowColor = '#00ff88';
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(-18, -18, 36, 36);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = 'rgba(0, 255, 136, 0.35)';
+        ctx.fillRect(-15, -15, 30, 30);
+        ctx.strokeRect(-15, -15, 30, 30);
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = '#00ff88';
+        ctx.font = 'bold 11px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('META', goal.x, goal.y - 30);
+        ctx.restore();
+
+        // Muros
+        ctx.save();
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = 'rgba(255, 20, 147, 0.5)';
+        for (const w of walls) {
+            ctx.fillStyle = '#2b1b15';
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = '#ff3399';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+        }
+        ctx.restore();
+
+        // Láseres
+        ctx.save();
+        for (const l of lasers) {
+            if (l.speed) {
+                const x1 = l.double ? l.cx - Math.cos(l.angle) * l.length : l.cx;
+                const y1 = l.double ? l.cy - Math.sin(l.angle) * l.length : l.cy;
+                const x2 = l.cx + Math.cos(l.angle) * l.length;
+                const y2 = l.cy + Math.sin(l.angle) * l.length;
+
+                ctx.shadowBlur = 16;
+                ctx.shadowColor = '#ff1493';
+                ctx.strokeStyle = '#ff1493';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                ctx.fillStyle = '#ff1493';
+                ctx.beginPath();
+                ctx.arc(l.cx, l.cy, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const cycle = ((globalTime + l.phase) % l.period) / l.period;
+                const isActive = cycle < l.activeRatio;
+                const isWarning = !isActive && cycle > 0.72;
+
+                if (isActive) {
+                    ctx.shadowBlur = 18;
+                    ctx.shadowColor = '#ff1493';
+                    ctx.strokeStyle = '#ff1493';
+                    ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(l.x1, l.y1);
+                    ctx.lineTo(l.x2, l.y2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (isWarning) {
+                    ctx.strokeStyle = 'rgba(255, 20, 147, 0.45)';
+                    ctx.setLineDash([6, 6]);
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(l.x1, l.y1);
+                    ctx.lineTo(l.x2, l.y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+        }
+        ctx.restore();
+
+        // Orbes
+        ctx.save();
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = '#ff69b4';
+        for (const m of movers) {
+            ctx.fillStyle = '#ff1493';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffb6c1';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // Torretas y proyectiles
+        ctx.save();
+        for (const t of turrets) {
+            ctx.fillStyle = '#ff8c00';
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 9, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ffb700';
+        ctx.fillStyle = '#ffe100';
+        for (const b of bullets) {
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // Jugador
+        if (gameState !== 'VICTORY') {
+            for (let i = 0; i < player.trail.length; i++) {
+                const pt = player.trail[i];
+                const alpha = (i / player.trail.length) * 0.45;
+                const rad = player.radius * (i / player.trail.length);
+                ctx.fillStyle = `rgba(255, 105, 180, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#ff1493';
+            ctx.fillStyle = '#ff1493';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        if (gameState === 'VICTORY') {
+            for (const c of confetti) {
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.rotate(c.angle);
+                ctx.fillStyle = c.color;
+                ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+                ctx.restore();
+            }
+        }
+
+        ctx.restore();
+    }
+
+    function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(loop);
+    }
+
+    function startGame() {
+        initAudio();
+
+        deaths = 0;
+        deathCountEl.textContent = '0';
+        startTime = performance.now();
+        elapsedTime = 0;
+        bullets = [];
+        particles = [];
+        confetti = [];
+        player.x = SPAWN.x;
+        player.y = SPAWN.y;
+        player.trail = [];
+        pointerActive = false;
+
+        startModal.classList.add('hidden');
+        victoryModal.classList.add('hidden');
+        hud.classList.remove('hidden');
+        gameState = 'PLAYING';
+        resizeCanvas();
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+    document.getElementById('btn-menu').addEventListener('click', () => {
+        gameState = 'MENU';
+        hud.classList.add('hidden');
+        startModal.classList.remove('hidden');
+    });
+
+    window.onload = () => {
+        resizeCanvas();
+        requestAnimationFrame(loop);
+    };
+})();
+</script>
+</body>
+</html>
